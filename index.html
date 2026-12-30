@@ -1,0 +1,575 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lecture attention study</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/webgazer@3.5.3/dist/webgazer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.0/dist/umd/supabase.js"></script>
+<style>
+:root{
+  --paper:#FAFCF7; --ink:#253028; --sage:#90AB8B; --green:#5A7863; --slate:#3B4953;
+  --mist:#EEF2EA; --line:#D6DFD2; --soft:#C9D6C4; --muted:#66756B; --error:#9C4A3C; --errbg:#F6ECE9;
+  --head:"Bricolage Grotesque","Inter",system-ui,sans-serif;
+  --body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 var(--body)}
+h1,h2,h3{font-family:var(--head);font-weight:700;line-height:1.15;margin:0}
+h1{font-size:38px;letter-spacing:-.02em}
+h2{font-size:22px}
+h3{font-size:17px;font-weight:500}
+p{margin:0}
+code{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--mist);padding:1px 5px;border-radius:4px}
+.muted{color:var(--muted)} .small{font-size:14px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:6px;padding:11px 20px;font-weight:600;background:var(--green);color:var(--paper)}
+button:hover{background:var(--ink)}
+button.ghost{background:transparent;color:var(--green);border:1.5px solid var(--green)}
+button.ghost:hover{background:var(--mist)}
+button.link{background:none;color:var(--green);padding:0;font-weight:600;font-size:14px;text-decoration:underline;text-underline-offset:3px}
+button.link:hover{background:none;color:var(--ink)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--sage);outline-offset:2px}
+input[type=text],input[type=url],input[type=password],select{width:100%;padding:10px 12px;border:1.5px solid var(--line);border-radius:6px;background:#fff}
+label{display:block;font-weight:500;margin-bottom:6px;font-size:15px}
+.hint{font-size:13.5px;color:var(--muted);margin-top:6px}
+.err{color:var(--error);font-size:14px}
+kbd{font:600 12px var(--body);border:1.5px solid var(--line);border-bottom-width:3px;border-radius:4px;padding:1px 6px;background:#fff;color:var(--ink)}
+
+/* phases */
+.screen{display:none}
+body[data-phase=setup] #s-setup,
+body[data-phase=position] #s-position,
+body[data-phase=calibrate] #s-calibrate,
+body[data-phase=validate] #s-validate,
+body[data-phase=reference] #s-reference,
+body[data-phase=result] #s-result,
+body[data-phase=report] #s-report{display:block}
+body[data-phase=calibrate] .top,body[data-phase=validate] .top,body[data-phase=reference] .top,body[data-phase=watch] .top{display:none}
+
+/* header + stepper */
+.top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 32px;border-bottom:1px solid var(--line);background:var(--paper);position:relative;z-index:70}
+.brand{font:700 20px var(--head);letter-spacing:-.01em}
+.steps{display:flex;list-style:none;margin:0;padding:0}
+.steps li{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted);padding-right:10px}
+.steps li:not(:last-child)::after{content:"";width:22px;height:1.5px;background:var(--line);margin-left:6px}
+.steps li b{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;border:1.5px solid var(--soft)}
+.steps li.on{color:var(--ink);font-weight:600}
+.steps li.on b{background:var(--green);border-color:var(--green);color:var(--paper)}
+.steps li.done b{background:var(--sage);border-color:var(--sage);color:var(--paper)}
+
+/* pages */
+.wrap{max-width:1080px;margin:0 auto;padding:44px 28px 90px}
+.intro{max-width:700px;margin-bottom:34px}
+.intro p{margin-top:12px;color:var(--muted);font-size:17px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:32px;align-items:start}
+.panel{background:#fff;border:1px solid var(--line);border-radius:10px}
+.sec{padding:24px 26px}
+.sec+.sec{border-top:1px solid var(--line)}
+.sec>h2{margin-bottom:16px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.record{position:sticky;top:20px;padding:24px;background:var(--mist);border-radius:10px}
+.record h2{margin-bottom:4px}
+.record dl{margin:18px 0 0}
+.record dt{font-weight:600;font-size:15px}
+.record dd{margin:2px 0 14px;font-size:14px;color:var(--slate)}
+.record .foot{border-top:1px solid var(--soft);padding-top:14px;font-size:13.5px;color:var(--slate)}
+.status{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:6px;background:var(--mist);font-size:14px}
+.status .dot{flex:none;width:10px;height:10px;border-radius:50%;margin-top:6px;background:var(--sage)}
+.status.ok .dot{background:var(--green)}
+.status.bad{background:var(--errbg)} .status.bad .dot{background:var(--error)}
+details{margin-top:14px} summary{cursor:pointer;color:var(--green);font-weight:600;font-size:14px}
+details .inner{padding-top:14px;display:grid;gap:12px}
+.checkrow{display:flex;gap:10px;align-items:flex-start;margin-top:16px}
+.checkrow input{margin-top:5px;width:18px;height:18px;accent-color:var(--green)}
+.checkrow label{margin:0;font-weight:500}
+.actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:28px;align-items:center}
+
+/* video card */
+.vidcard{display:flex;gap:16px;align-items:center;padding:12px;border:1.5px solid var(--line);border-radius:8px;background:var(--paper)}
+.vidcard .thumb{flex:none;width:160px;aspect-ratio:16/9;border-radius:5px;background:var(--soft);overflow:hidden}
+.vidcard .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.vidcard .meta{min-width:0}
+.vidcard .meta b{display:block;font-weight:600;line-height:1.3}
+.vidcard .meta span{font-size:14px;color:var(--muted)}
+.vidcard[data-state=error]{border-color:var(--error);background:var(--errbg)}
+#vid-custom{display:flex;gap:10px;margin-top:12px}
+#vid-custom[hidden]{display:none}
+
+/* full-screen stages */
+.stage{position:fixed;inset:0;background:var(--paper);overflow:auto}
+.center-note{position:absolute;left:50%;top:30%;transform:translate(-50%,-50%);text-align:center;max-width:540px;width:calc(100% - 40px)}
+.center-note p{margin-top:10px}
+.center-note .actions{justify-content:center}
+.target{position:absolute;width:28px;height:28px;margin:-14px 0 0 -14px;border-radius:50%;border:3px solid var(--soft);background:var(--paper);padding:0}
+.target:hover{background:var(--mist)}
+.target.next{border-color:var(--green);width:34px;height:34px;margin:-17px 0 0 -17px}
+.target .fill{display:block;width:100%;height:100%;border-radius:50%;background:var(--green);transform:scale(0);transition:transform .15s}
+.target.done{border-color:var(--sage);pointer-events:none}
+.target.done .fill{background:var(--sage)}
+.vdot{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:var(--slate);box-shadow:0 0 0 7px var(--paper),0 0 0 9px var(--slate)}
+.vdot.collect{background:var(--green);box-shadow:0 0 0 7px var(--paper),0 0 0 9px var(--green)}
+#cal-points,#val-points,#chk-points{position:absolute;inset:0}
+.face-chip{position:absolute;right:16px;top:16px;font-size:13px;padding:6px 12px;border-radius:20px;background:var(--mist);display:none}
+.face-chip.show{display:block} .face-chip.bad{background:var(--errbg);color:var(--error)}
+#pos-chip{display:inline-block;margin-top:14px;font-size:14px;padding:5px 12px;border-radius:20px;background:var(--mist)}
+#pos-chip.bad{background:var(--errbg);color:var(--error)}
+.bottom-note{position:absolute;left:50%;bottom:6%;transform:translateX(-50%);text-align:center;width:calc(100% - 40px);max-width:560px}
+
+/* reference clips */
+.ref-count{font:700 72px/1 var(--head);letter-spacing:-.03em;margin:22px 0 6px;color:var(--green)}
+.ref-say{font:500 26px/1.35 var(--head);margin-top:18px;padding:18px 22px;background:var(--mist);border-radius:10px}
+.ref-step{font-size:14px;color:var(--muted)}
+.refline{margin-top:14px;max-width:52ch;font-size:14px;color:var(--slate)}
+
+/* WebGazer preview and dot */
+#webgazerVideoContainer{z-index:80!important}
+body[data-phase=position] #webgazerVideoContainer{top:52%!important;left:50%!important;transform:translate(-50%,-50%);border-radius:8px;overflow:hidden}
+body[data-phase=watch] #webgazerVideoContainer{top:auto!important;left:auto!important;right:16px;bottom:96px;border-radius:8px;overflow:hidden}
+#webgazerGazeDot{background:var(--green)!important;opacity:.85!important;z-index:90!important}
+
+/* result */
+.quality{display:inline-block;padding:4px 12px;border-radius:20px;font-weight:600;font-size:14px}
+.quality.good{background:var(--green);color:var(--paper)}
+.quality.fair{background:var(--soft)}
+.quality.poor{background:var(--errbg);color:var(--error)}
+.bignum{font:700 64px/1 var(--head);letter-spacing:-.03em;margin:18px 0 10px}
+.bignum small{font-size:22px;font-weight:500;color:var(--muted);margin-left:6px;letter-spacing:0}
+
+/* live signals */
+.live{background:#fff;border:1px solid var(--line);border-radius:10px;padding:22px}
+.reading{display:flex;align-items:center;gap:10px;margin:14px 0 6px;padding:10px 12px;border-radius:6px;background:var(--mist);font-weight:600}
+.reading i{width:12px;height:12px;border-radius:50%;background:var(--c)}
+.lgroup{font:600 13px var(--body);color:var(--muted);margin:16px 0 4px;padding-bottom:4px;border-bottom:1px solid var(--line)}
+.lrow{display:grid;grid-template-columns:1fr auto 70px;gap:10px;align-items:center;padding:3px 0;font-size:14px}
+.lrow b{font-variant-numeric:tabular-nums;font-weight:600;text-align:right}
+.meter{display:block;height:6px;border-radius:3px;background:var(--mist);overflow:hidden}
+.meter i{display:block;height:100%;background:var(--green)}
+
+/* watch */
+#s-watch{position:fixed;inset:0;background:var(--ink);visibility:hidden;z-index:20}
+body[data-phase=watch] #s-watch{visibility:visible}
+#vbox{position:absolute;background:#000;border-radius:6px;overflow:hidden}
+#yt-host,#yt-host iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+#vshield{position:absolute;inset:0;cursor:pointer}
+#vpaused{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(37,48,40,.55);color:var(--paper);font:500 22px var(--head);pointer-events:none}
+#vpaused.show{display:flex}
+#vbar{position:absolute;display:flex;align-items:center;gap:14px;color:var(--soft);font-size:14px}
+#vbar button{padding:7px 16px;background:var(--green)}
+#vbar button.quiet{background:transparent;color:var(--soft);border:1.5px solid var(--slate);padding:6px 12px;font-size:13px}
+#vbar button.quiet:hover{background:var(--slate);color:var(--paper)}
+#vtime{font-variant-numeric:tabular-nums;min-width:96px}
+#vprog{flex:1;height:6px;border-radius:3px;background:var(--slate);overflow:hidden}
+#vprog i{display:block;height:100%;width:0;background:var(--sage)}
+#vsave{font-size:12.5px;color:var(--soft);opacity:.75;white-space:nowrap}
+#vsave.bad{color:#E0A396;opacity:1}
+#marks{position:absolute;bottom:16px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+#marks button{display:flex;gap:8px;align-items:center;padding:8px 12px;background:var(--slate);color:var(--paper);font-weight:500;font-size:14px}
+#marks button:hover{background:#4A5B67}
+#marks button.on{background:var(--sage);color:var(--ink);font-weight:600}
+#marks kbd{background:transparent;border-color:#6A7B87;color:inherit}
+#marks button.on kbd{border-color:var(--ink)}
+.marks-title{position:absolute;bottom:68px;font-size:13px;color:var(--soft);text-align:center}
+#zbar{position:absolute;top:16px;left:50%;transform:translateX(-50%);display:none;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;background:var(--paper);color:var(--ink);border-radius:8px;padding:12px 16px;font-size:14px;z-index:7;max-width:calc(100% - 32px)}
+#zbar.show{display:flex}
+#ymark{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);display:none;background:var(--sage);color:var(--ink);padding:8px 16px;border-radius:20px;font-size:13.5px;font-weight:600;z-index:7}
+#ymark.show{display:block}
+#zbar button{padding:6px 12px;background:var(--mist);color:var(--ink);font-weight:500;font-size:13.5px;border:1.5px solid var(--line)}
+#zbar button:hover{background:var(--soft);color:var(--ink)}
+#keys{position:absolute;top:16px;left:50%;transform:translateX(-50%);background:var(--paper);color:var(--ink);border-radius:8px;padding:18px 22px;font-size:14px;display:none;max-width:420px;z-index:5}
+#keys.show{display:block}
+#keys table{border-collapse:collapse;margin-top:8px} #keys td{padding:3px 14px 3px 0}
+#live-mini{position:absolute;top:16px;right:16px;width:290px;display:none;z-index:4;max-height:calc(100% - 32px);overflow:auto}
+#live-mini.show{display:block}
+#q-overlay{display:none;position:fixed;inset:0;background:var(--paper);z-index:100;overflow:auto}
+#q-overlay.show{display:block}
+.qcard{max-width:720px;margin:0 auto;padding:11vh 24px 40px}
+.q-step{font-size:14px;color:var(--muted);margin-bottom:8px}
+.qcard h2{font-size:26px;line-height:1.25;margin-bottom:22px}
+.qopt{display:flex;gap:14px;align-items:center;width:100%;text-align:left;padding:14px 18px;margin-top:10px;background:#fff;color:var(--ink);border:1.5px solid var(--line);font-weight:500}
+.qopt:hover{background:var(--mist);color:var(--ink)}
+.qopt kbd{flex:none}
+.qopt.dk{color:var(--muted);font-weight:400}
+#check-overlay{display:none;position:fixed;inset:0;background:var(--paper);z-index:100}
+#check-overlay.show{display:block}
+/* attention probes */
+#ap-star{position:absolute;display:none;opacity:0;z-index:6;pointer-events:none;filter:drop-shadow(0 0 3px rgba(0,0,0,.55))}
+#ap-star svg{width:100%;height:100%;display:block}
+#ap-text{position:absolute;display:none;opacity:0;z-index:6;pointer-events:none;color:#fff;font-weight:700;letter-spacing:.02em;white-space:nowrap;text-shadow:0 0 4px rgba(0,0,0,.8),0 0 1px #000;font-family:system-ui,sans-serif}
+#ap-ring{position:absolute;display:none;z-index:6;pointer-events:none;border-radius:50%;border:2px solid rgba(250,252,247,.5);box-shadow:0 0 0 1.5px rgba(37,48,40,.45)}
+#ap-ring.show{display:block}
+#ap-banner{position:absolute;top:16px;left:50%;transform:translateX(-50%);display:none;background:var(--paper);color:var(--ink);border-radius:8px;padding:12px 18px;font-size:15px;font-weight:500;z-index:8;max-width:min(560px,calc(100% - 32px));text-align:center}
+#ap-banner.show{display:block}
+#yt-host{transition:none}
+.aplist{margin:4px 0 14px;padding-left:20px;color:var(--ink);font-size:16px}
+.aplist li{margin:6px 0}
+#q-note p{max-width:60ch}
+/* dark calibration: the calibration screens and accuracy checks take the lecture screen's dark background */
+body.darkcal .stage,body.darkcal #check-overlay{
+  --paper:#253028; --ink:#EEF2EA; --muted:#B5C2B8; --mist:#33413A; --soft:#6F8277; --slate:#DDE6DA; --line:#3C4A42;
+  background:var(--paper); color:var(--ink);
+}
+/* session type */
+.modes{display:grid;gap:10px}
+.mode{display:flex;gap:10px;align-items:flex-start;border:1.5px solid var(--line);border-radius:8px;padding:12px 14px;cursor:pointer}
+.mode:has(input:checked){border-color:var(--ink)}
+.mode input{margin-top:3px}
+.mode span{display:flex;flex-direction:column;gap:2px;font-size:14px}
+.mode b{font-size:15px}
+/* tracker test */
+body[data-phase=ttest] #s-ttest{display:block}
+body[data-phase=ttest] .top{display:none}
+#tt-points{position:absolute;inset:0}
+#s-ttest kbd,#s-calibrate kbd{background:transparent;color:inherit;border-color:var(--soft)}
+#tt-note.hide{visibility:hidden}
+.tt-step{font-size:13px;letter-spacing:.02em;color:var(--muted);margin-bottom:6px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:12px 18px;border-radius:8px;font-size:14px;max-width:min(560px,calc(100% - 32px));z-index:200;display:none}
+#toast.show{display:block}
+
+/* report */
+.report{max-width:1040px}
+.report header{margin-bottom:8px}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:26px 0 20px}
+.metric{background:var(--paper);padding:18px 20px}
+.metric b{display:block;font:700 30px/1.1 var(--head)}
+.metric span{font-size:13.5px;color:var(--muted)}
+.metric.lead{background:var(--green);color:var(--paper)} .metric.lead span{color:var(--mist)} .metric.lead b{font-size:46px}
+.verdict{padding:16px 20px;border-radius:8px;background:var(--mist);margin-bottom:44px;max-width:80ch}
+section.block{margin-bottom:46px}
+section.block h2{margin-bottom:6px}
+section.block>p{max-width:72ch}
+.ribbon-wrap{overflow-x:auto;margin-top:16px}
+.ribbon-wrap svg{display:block;width:100%;min-width:640px;height:auto}
+.legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:12px;font-size:13px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.tscroll{overflow-x:auto;margin-top:14px}
+table.data{width:100%;border-collapse:collapse;font-size:14px}
+table.data th{text-align:left;font-weight:600;border-bottom:2px solid var(--ink);padding:8px 12px 8px 0;white-space:nowrap}
+table.data td{border-bottom:1px solid var(--line);padding:7px 12px 7px 0;font-variant-numeric:tabular-nums;white-space:nowrap}
+table.mono td,table.mono th{font-size:12.5px}
+.bars{display:flex;align-items:flex-end;gap:4px;height:120px;margin-top:16px;border-bottom:1.5px solid var(--ink)}
+.bars div{flex:1;background:var(--green);min-height:2px}
+.bars div:hover{background:var(--ink)}
+.bar-axis{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:4px}
+
+@media (max-width:860px){
+  .cols{grid-template-columns:1fr} .record{position:static}
+  .steps li span{display:none} .steps li:not(:last-child)::after{width:12px}
+  .top{padding:12px 18px}
+}
+@media (max-width:600px){h1{font-size:30px} .two{grid-template-columns:1fr} .wrap{padding-top:28px} .vidcard{flex-direction:column;align-items:flex-start}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body data-phase="setup">
+
+<header class="top" id="top">
+  <div class="brand">Gaze pilot</div>
+  <ol class="steps" id="steps" aria-label="Progress">
+    <li data-i="0"><b>1</b><span>Set up</span></li>
+    <li data-i="1"><b>2</b><span>Position</span></li>
+    <li data-i="2"><b>3</b><span>Calibrate</span></li>
+    <li data-i="3"><b>4</b><span>Watch</span></li>
+    <li data-i="4"><b>5</b><span>Report</span></li>
+  </ol>
+</header>
+
+<!-- SET UP -->
+<main id="s-setup" class="screen">
+  <div class="wrap">
+    <div class="intro">
+      <h1>Can webcam eye tracking tell when a student is paying attention?</h1>
+      <p>You'll calibrate WebGazer, watch a short lecture while behaving like a real student, and get a report that compares what the tracker saw with what you actually did.</p>
+    </div>
+
+    <div class="cols">
+      <div class="panel">
+        <div class="sec">
+          <h2>About you</h2>
+          <div class="two">
+            <div><label for="participant">Your name</label><input id="participant" type="text" autocomplete="off" placeholder="Huma"></div>
+            <div><label for="device">This device</label><input id="device" type="text" autocomplete="off" placeholder="Laptop, built-in camera"></div>
+          </div>
+        </div>
+
+        <div class="sec">
+          <h2>What to run</h2>
+          <div class="modes" role="radiogroup" aria-label="What to run">
+            <label class="mode"><input type="radio" name="mode" value="lecture" checked><span><b>Lecture</b>Watch a lecture with attention probes and check-ins.</span></label>
+            <label class="mode"><input type="radio" name="mode" value="tracker"><span><b>Tracker test</b>About 8 minutes, no lecture. Compares WebGazer and WebEyeTrack while you sit in different positions.</span></label>
+          </div>
+        </div>
+
+        <div class="sec" id="sec-lecture">
+          <h2>Lecture</h2>
+          <div class="vidcard" id="vid-card" data-state="loading">
+            <div class="thumb"><img id="vid-thumb" alt="" hidden></div>
+            <div class="meta"><b id="vid-title">Loading the lecture…</b><span id="vid-sub"></span></div>
+          </div>
+          <p class="hint" id="vid-msg"></p>
+          <p class="hint" id="vid-q"></p>
+          <p style="margin-top:10px"><button class="link" id="vid-change" type="button">Use a different YouTube video</button></p>
+          <div id="vid-custom" hidden>
+            <input id="vid-url" type="url" placeholder="Paste a YouTube link" aria-label="YouTube link">
+            <button id="vid-load" type="button" class="ghost">Load</button>
+          </div>
+        </div>
+
+        <div class="sec" id="sec-tracker" hidden>
+          <h2>Tracker test</h2>
+          <p class="small">You calibrate once, sitting upright. Then you look at 9 dots in each of 7 positions: upright, your usual watching posture, head lowered further, leaning back, leaning in, head turned slightly, and upright again. Each position takes about 25 seconds.</p>
+          <p class="hint">WebGazer and WebEyeTrack both run. Face analysis runs lightly, twice a second, only to measure how your head is actually tilted in each position. Use the same seat and screen as your lecture runs.</p>
+        </div>
+
+        <div class="sec" id="sec-options">
+          <h2>Options</h2>
+          <div class="two">
+            <div>
+              <label for="drift">Accuracy check during the video</label>
+              <select id="drift">
+                <option value="0">Off</option>
+                <option value="2">Every 2 minutes (quick 3-dot check)</option>
+                <option value="3">Every 3 minutes</option>
+                <option value="5" selected>Every 5 minutes</option>
+                <option value="10">Every 10 minutes</option>
+              </select>
+              <p class="hint">Pauses to measure how far calibration has drifted: about 6 seconds for the quick check, about 13 seconds for the others. Run 5 uses every 5 minutes: the fades and blurs don't depend on gaze position, so fewer pauses are needed.</p>
+            </div>
+            <div>
+              <label for="faceon">Face analysis</label>
+              <select id="faceon">
+                <option value="1" selected>Head pose and expressions</option>
+                <option value="0">WebGazer only (lighter)</option>
+              </select>
+              <p class="hint">Expressions add frown, blink and yawn signals. Choose the lighter option on a slow laptop.</p>
+            </div>
+          </div>
+          <div class="checkrow">
+            <input type="checkbox" id="recal" checked>
+            <label for="recal">Recalibrate after the first minute <span class="hint" style="display:block">The lecture pauses at 1:00 for a short click calibration in the posture you're actually watching in, then a full accuracy check. Runs 1 and 2 showed the head tilting down after calibration, which WebGazer reads as gaze several hundred pixels lower.</span></label>
+          </div>
+          <div class="checkrow">
+            <input type="checkbox" id="weton">
+            <label for="weton">Also run WebEyeTrack, to compare with WebGazer <span class="hint" style="display:block">A newer webcam tracker (Davalos et al., 2025) that models head position. It runs in this browser next to WebGazer and learns from the same calibration clicks. The camera image stays on this computer; only gaze numbers are saved. Off by default: in Run 3 it slowed the recording from 10 to about 6 rows a second. Use the Tracker test to compare the trackers.</span></label>
+          </div>
+          <div class="checkrow">
+            <input type="checkbox" id="askq">
+            <label for="askq">Ask a few quick questions during the lecture <span class="hint" style="display:block">3 or 4 short questions about the part just watched, graded automatically. Untick for runs where you only want to test movements.</span></label>
+          </div>
+          <div class="checkrow">
+            <input type="checkbox" id="natural" checked>
+            <label for="natural">Watch naturally: hide the behaviour marks <span class="hint" style="display:block">For zoning-out sessions. The keys you press are Z, when you catch yourself zoning out, and Y, at the start and end of a yawn. Untick for scripted runs where you mark looking left, notes, phone and so on.</span></label>
+          </div>
+          <div class="checkrow">
+            <input type="checkbox" id="adaptive" checked>
+            <label for="adaptive">Self-adjusting baseline <span class="hint" style="display:block">Eyes-down and head nod are judged against your own recent level while you face the screen, so a low laptop camera or a change in how you sit doesn't count as looking down. The report shows the score with and without it. Untick to use the fixed cutoffs only.</span></label>
+          </div>
+          <div class="checkrow">
+            <input type="checkbox" id="askp" checked>
+            <label for="askp">Ask "Where was your mind?" a few times <span class="hint" style="display:block">A short check-in about every 2 to 3 minutes. "Somewhere else" means thinking about anything not about the lecture, like plans, food or messages. Answer honestly: everyone's mind wanders, and nothing is graded.</span></label>
+          </div>
+          <div class="checkrow">
+            <input type="checkbox" id="darkcal" checked>
+            <label for="darkcal">Dark calibration <span class="hint" style="display:block">Calibration and the accuracy checks use the same dark background as the lecture screen. Tests whether the jump from a light calibration screen to a dark lecture is what shifts WebGazer.</span></label>
+          </div>
+          <div class="checkrow">
+            <input type="checkbox" id="aprobes" checked>
+            <label for="aprobes">Slow changes for eyes and ears (Run 6) <span class="hint" style="display:block">Four slow changes, each answered with S: the sound fades out, the picture blurs, the words "Press S" slowly appear on the video in silence, or a quiet voice says "press S" with the picture unchanged. Two test the eyes and two the ears, to tell looking away apart from not listening. They come about every two minutes, and a check-in follows each one. A short announced warm-up after the first minute measures your own reaction times. Turn your sound on.</span></label>
+          </div>
+
+        </div>
+
+        <div class="sec">
+          <h2>Where the data goes</h2>
+          <div id="store-status" class="status"><span class="dot"></span><span id="store-text">Checking…</span></div>
+          <details id="store-details" hidden>
+            <summary>Also save to a Supabase database (optional)</summary>
+            <div class="inner">
+              <div><label for="sb-url">Project URL</label><input id="sb-url" type="url" placeholder="https://xxxx.supabase.co"></div>
+              <div><label for="sb-key">Publishable or anon key</label><input id="sb-key" type="password" placeholder="sb_publishable_… or eyJ…"></div>
+              <div><button class="ghost" id="sb-test" type="button">Test connection</button></div>
+            </div>
+          </details>
+          <div class="actions">
+            <button id="start" type="button" disabled>Turn on camera</button>
+            <span class="err" id="setup-err"></span>
+          </div>
+        </div>
+      </div>
+
+      <aside class="record" aria-label="What gets recorded">
+        <h2>What this records</h2>
+        <p class="small" style="color:var(--slate)">Everything below is saved as numbers. You'll see all of it in the report.</p>
+        <dl>
+          <dt>Where you look</dt><dd>Gaze position 10 times a second, and whether it's on the video.</dd>
+          <dt>How your head sits</dt><dd>Turn, tilt and roll in degrees, plus how far you are from the camera, 5 times a second.</dd>
+          <dt>Your face</dt><dd>Frown, brow raise, blinks, mouth and jaw, plus all 52 expression scores.</dd>
+          <dt>What's on screen</dt><dd>Video time, play and pause, tab switches, full-screen changes.</dd>
+          <dt>What you mark</dt><dd>Keys for looking left or right, writing notes, phone, talking, away. This is the answer key.</dd>
+          <dt>Accuracy checks</dt><dd>Dots you look at, to measure error after calibration and as it drifts.</dd>
+        </dl>
+        <p class="foot">About 20 minutes in all: 5 for setup, the video, then the report. No video or audio is uploaded.</p>
+      </aside>
+    </div>
+  </div>
+</main>
+
+<!-- POSITION -->
+<section id="s-position" class="screen stage">
+  <div class="center-note" style="top:16%">
+    <h2>Get into position</h2>
+    <p class="muted" id="pos-text">Sit the way you normally would in a lecture, with light on your face. Move until the box around your eyes turns green, then keep your chair and screen where they are.</p>
+    <span id="pos-chip">Checking for your face…</span>
+  </div>
+  <div class="bottom-note">
+    <p class="small muted" id="face-engine">Loading face analysis…</p>
+    <p class="small muted" id="wet-engine" style="margin-top:4px"></p>
+    <p class="small muted" style="margin-top:6px">Next, the page goes full screen so calibration matches what you'll watch on.</p>
+    <div class="actions" style="justify-content:center;margin-top:14px"><button id="to-calibrate" type="button">Go full screen and calibrate</button></div>
+  </div>
+</section>
+
+<!-- CALIBRATE -->
+<section id="s-calibrate" class="screen stage">
+  <div class="center-note" id="cal-note">
+    <h2>Calibrate</h2>
+    <p class="muted">Look straight at the ringed circle and click it 5 times. Then move to the next. Keep your head still and move only your eyes.</p>
+    <p class="small" id="cal-progress" style="margin-top:14px">0 of 9 points</p>
+  </div>
+  <div id="cal-points"></div>
+  <span class="face-chip" id="cal-face">Face tracked</span>
+</section>
+
+<!-- VALIDATE -->
+<section id="s-validate" class="screen stage">
+  <div class="center-note" style="top:18%">
+    <h2>Accuracy check</h2>
+    <p class="muted">Look at each dot until it moves. Don't click.</p>
+  </div>
+  <div id="val-points"></div>
+</section>
+
+<!-- TRACKER TEST -->
+<section id="s-ttest" class="screen stage" aria-label="Tracker test">
+  <div class="center-note" id="tt-note" style="top:40%">
+    <p class="tt-step" id="tt-step"></p>
+    <h2 id="tt-title"></h2>
+    <p class="muted" id="tt-text"></p>
+    <p class="small" id="tt-go" style="margin-top:16px">Press <kbd>Space</kbd> when you're in position. Then look at each dot until it moves, using your eyes only.</p>
+  </div>
+  <div id="tt-points"></div>
+</section>
+
+<!-- REFERENCE CLIPS -->
+<section id="s-reference" class="screen stage">
+  <div class="center-note" style="top:34%">
+    <p class="ref-step" id="ref-step">Step 1 of 2</p>
+    <h2 id="ref-title">Say this out loud</h2>
+    <p class="muted" id="ref-text"></p>
+    <div class="ref-say" id="ref-say" hidden></div>
+    <div class="ref-count" id="ref-count"></div>
+    <p class="small muted">This takes a few seconds and tells the app what talking and looking down look like for you.</p>
+    <div class="actions"><button class="ghost" id="ref-skip" type="button">Skip this</button></div>
+  </div>
+</section>
+
+<!-- RESULT -->
+<main id="s-result" class="screen">
+  <div class="wrap">
+    <div class="cols" style="grid-template-columns:minmax(0,1fr) 340px">
+      <div>
+        <h1>Calibration check</h1>
+        <div class="bignum" id="res-px"></div>
+        <span class="quality" id="res-quality"></span>
+        <p id="res-text" style="margin-top:14px;max-width:52ch"></p>
+        <p class="muted" style="margin-top:18px;max-width:52ch">Try it now. The green dot is where WebGazer thinks you're looking. Look around the screen, then turn your head and look down at your notepad, and watch the signals on the right react.</p>
+        <p class="refline" id="res-ref"></p>
+        <p class="muted small" style="margin-top:12px;max-width:52ch">During the video, press <kbd>L</kbd> <kbd>R</kbd> <kbd>N</kbd> <kbd>P</kbd> <kbd>T</kbd> <kbd>Y</kbd> to mark when you look left, look right, write notes, check your phone, talk, or yawn. Press again when you stop.</p>
+        <div class="actions">
+          <button class="ghost" id="recalibrate" type="button">Calibrate again</button>
+          <button id="start-video" type="button">Start the lecture</button>
+        </div>
+      </div>
+      <aside class="live" id="live-result" aria-live="off"></aside>
+    </div>
+  </div>
+</main>
+
+<!-- WATCH -->
+<section id="s-watch" aria-label="Lecture">
+  <div id="vbox">
+    <div id="yt-host"><div id="yt"></div></div>
+    <div id="vshield" aria-label="Play or pause"></div>
+    <div id="vpaused">Paused. Click to continue.</div>
+  </div>
+  <div id="vbar">
+    <button id="pp" type="button">Play</button>
+    <span id="vtime">0:00 / 0:00</span>
+    <div id="vprog"><i></i></div>
+    <span id="vsave"></span>
+    <button class="quiet" id="btn-zone" type="button">I zoned out (Z)</button>
+    <button class="quiet" id="btn-keys" type="button">Keys</button>
+    <button class="quiet" id="btn-end" type="button">End</button>
+  </div>
+  <div class="marks-title" id="marks-title">What are you doing? Press the key when you start, and again when you stop.</div>
+  <div id="marks"></div>
+  <div id="keys">
+    <strong>Keys</strong>
+    <table>
+      <tr><td><kbd>L</kbd> <kbd>R</kbd></td><td>Looking left or right, off screen</td></tr>
+      <tr><td><kbd>N</kbd></td><td>Writing notes</td></tr>
+      <tr><td><kbd>P</kbd></td><td>Checking your phone</td></tr>
+      <tr><td><kbd>T</kbd></td><td>Talking</td></tr>
+      <tr><td><kbd>Y</kbd></td><td>Yawning, even with a hand over your mouth</td></tr>
+      <tr><td><kbd>Z</kbd></td><td>I just caught myself zoning out</td></tr>
+      <tr><td><kbd>S</kbd></td><td>The sound is fading or the picture is blurring</td></tr>
+      <tr><td><kbd>A</kbd></td><td>Away from the desk</td></tr>
+      <tr><td><kbd>O</kbd></td><td>Other distraction</td></tr>
+      <tr><td><kbd>Space</kbd></td><td>Play or pause</td></tr>
+      <tr><td><kbd>D</kbd></td><td>Live signals</td></tr>
+      <tr><td><kbd>V</kbd></td><td>Camera preview</td></tr>
+      <tr><td><kbd>G</kbd></td><td>Gaze dot</td></tr>
+      <tr><td><kbd>F</kbd></td><td>Full screen</td></tr>
+      <tr><td><kbd>E</kbd></td><td>End the session</td></tr>
+    </table>
+  </div>
+  <aside class="live" id="live-mini"></aside>
+  <div id="ap-ring" aria-hidden="true"></div>
+  <div id="ap-star" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 1.8l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 17.9l-6.4 3.5L7 14.3l-5.3-5 7.2-.9z" fill="#F4C430" stroke="#5A4205" stroke-width="1.2" stroke-linejoin="round"/></svg></div>
+  <div id="ap-text" aria-hidden="true">Press S</div>
+  <div id="ap-banner" role="status"></div>
+  <div id="q-overlay" role="dialog" aria-modal="true" aria-labelledby="q-text">
+    <div class="qcard">
+      <p class="q-step" id="q-step"></p>
+      <h2 id="q-text"></h2>
+      <div id="q-options"></div>
+      <p class="small muted" id="q-note" style="margin-top:18px"></p>
+    </div>
+  </div>
+  <div id="ymark" role="status">Yawn marked. Press Y to end it. It also ends by itself after 8 seconds.</div>
+  <div id="zbar" role="status">
+    <span>Noted. How long were you away?</span>
+    <button type="button" data-z="1"><kbd>1</kbd> a few seconds</button>
+    <button type="button" data-z="2"><kbd>2</kbd> about half a minute</button>
+    <button type="button" data-z="3"><kbd>3</kbd> a minute or more</button>
+  </div>
+  <div id="check-overlay">
+    <div class="center-note" style="top:18%"><h2 id="chk-title">Quick accuracy check</h2><p class="muted" id="chk-note">Look at each dot until it moves. The lecture continues afterwards.</p></div>
+    <div id="chk-points"></div>
+  </div>
+</section>
+
+<!-- REPORT -->
+<main id="s-report" class="screen">
+  <div class="wrap report" id="report"></div>
+</main>
+
+<div id="toast" role="status"></div>
+
+<script type="module" src="./app.js"></script>
+</body>
+</html>

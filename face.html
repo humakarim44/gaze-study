@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Face analysis</title>
+</head>
+<body style="margin:0;background:#000">
+<!--
+  Runs MediaPipe Face Landmarker in its own page, so it doesn't clash with WebGazer's bundled face mesh.
+  Both define a global called "Module", and WebGazer's copy blocks MediaPipe's when they share one page.
+  The main page loads this file in a hidden iframe and receives the results as messages.
+-->
+<video id="v" playsinline muted autoplay width="320" height="240"></video>
+<script type="module">
+const BASE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.0.1';
+const MODEL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+const hz = Math.min(15, Math.max(1, Number(new URLSearchParams(location.search).get('hz')) || 5));
+const send = (m) => window.parent.postMessage(m, location.origin);
+const r3 = (n) => (n == null || Number.isNaN(n) ? null : Math.round(n * 1000) / 1000);
+const r1 = (n) => (n == null || Number.isNaN(n) ? null : Math.round(n * 10) / 10);
+const deg = (rad) => (rad * 180) / Math.PI;
+
+function poseFromMatrix(m) {
+  const d = m.data; const R = (r, c) => d[c * 4 + r]; // column-major 4x4
+  const sy = Math.hypot(R(0, 0), R(1, 0));
+  return { pitch: r1(deg(Math.atan2(R(2, 1), R(2, 2)))), yaw: r1(deg(Math.atan2(-R(2, 0), sy))), roll: r1(deg(Math.atan2(R(1, 0), R(0, 0)))) };
+}
+
+let fl = null, lastTs = 0, namesSent = false;
+
+function tick(v) {
+  if (!fl || v.readyState < 2) return;
+  let ts = performance.now(); if (ts <= lastTs) ts = lastTs + 1; lastTs = ts;
+  let res;
+  try { res = fl.detectForVideo(v, ts); } catch { return; }
+  if (!res.faceLandmarks || !res.faceLandmarks.length) { send({ type: 'face', face: null }); return; }
+  const cats = (res.faceBlendshapes && res.faceBlendshapes[0] && res.faceBlendshapes[0].categories) || [];
+  const b = {}; cats.forEach((c) => { b[c.categoryName] = c.score; });
+  const avg2 = (a, z) => (b[a] == null ? null : r3((b[a] + b[z]) / 2));
+  const mtx = res.facialTransformationMatrixes && res.facialTransformationMatrixes[0];
+  const pose = mtx ? poseFromMatrix(mtx) : {};
+  const nose = res.faceLandmarks[0][1];
+  const msg = {
+    type: 'face',
+    face: {
+      ...pose,
+      face_dist: mtx ? r1(Math.abs(mtx.data[14])) : null, // distance from the camera in MediaPipe's units (roughly cm); a lean-in / lean-back signal
+      face_x: nose ? r3(nose.x) : null, face_y: nose ? r3(nose.y) : null, // where your nose sits in the camera frame, 0 to 1
+      brow_down: avg2('browDownLeft', 'browDownRight'), brow_inner_up: r3(b.browInnerUp),
+      blink: avg2('eyeBlinkLeft', 'eyeBlinkRight'), eye_look_down: avg2('eyeLookDownLeft', 'eyeLookDownRight'),
+      eye_squint: avg2('eyeSquintLeft', 'eyeSquintRight'), mouth_frown: avg2('mouthFrownLeft', 'mouthFrownRight'),
+      jaw_open: r3(b.jawOpen), bs: cats.map((c) => r3(c.score)),
+    },
+  };
+  if (!namesSent && cats.length) { msg.names = cats.map((c) => c.categoryName); namesSent = true; }
+  send(msg);
+}
+
+(async () => {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' }, audio: false });
+    const v = document.getElementById('v');
+    v.srcObject = stream;
+    await v.play();
+    const mp = await import(`${BASE}/vision_bundle.mjs`);
+    const files = await mp.FilesetResolver.forVisionTasks(`${BASE}/wasm`);
+    const opts = (delegate) => ({
+      baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: 'VIDEO', numFaces: 1,
+      outputFaceBlendshapes: true, outputFacialTransformationMatrixes: true,
+    });
+    try { fl = await mp.FaceLandmarker.createFromOptions(files, opts('GPU')); }
+    catch { fl = await mp.FaceLandmarker.createFromOptions(files, opts('CPU')); }
+    setInterval(() => tick(v), 1000 / hz);
+    send({ type: 'face-ready' });
+  } catch (e) {
+    send({ type: 'face-error', error: String((e && e.message) || e) });
+  }
+})();
+</script>
+</body>
+</html>

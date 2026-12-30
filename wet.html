@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>WebEyeTrack</title>
+</head>
+<body style="margin:0;background:#000">
+<!--
+  Runs WebEyeTrack (Davalos et al., 2025) in its own page, next to WebGazer, so the two trackers can be compared on the
+  same session. Like face.html, it lives in a hidden frame: MediaPipe and WebGazer can't share one page.
+
+  webeyetrack.js is built from github.com/RedForestAI/WebEyeTrack (commit in web/WEBEYETRACK-VERSION.txt, MIT licence in
+  web/WEBEYETRACK-LICENSE.txt) with two small changes for this pilot: the number of calibration points kept can be set
+  (library default 5; here 9, as in the paper), and calibration points can be passed in from the main page instead of
+  coming from clicks on this frame.
+
+  Privacy: everything runs in this browser. The camera image never leaves the page. Only gaze numbers are sent to the
+  main page, which saves them the same way it saves WebGazer's. The library downloads MediaPipe's face model and runtime
+  (the same files face.html uses) and loads its gaze model from ./web/.
+-->
+<video id="wet-video" playsinline muted autoplay width="320" height="240"></video>
+<script src="./webeyetrack.js"></script>
+<script>
+const send = (m) => window.parent.postMessage(m, location.origin);
+const maxPoints = Math.max(5, Math.min(20, Number(new URLSearchParams(location.search).get('points')) || 9));
+let ready = false, proxy = null;
+const r4 = (n) => (n == null || Number.isNaN(n) ? null : Math.round(n * 10000) / 10000);
+
+window.addEventListener('error', (e) => send({ type: 'wet-error', error: String((e && e.message) || e) }));
+window.addEventListener('unhandledrejection', (e) => send({ type: 'wet-error', error: String((e && e.reason && e.reason.message) || e.reason || e) }));
+
+// Calibration points from the main page, in normalised screen coordinates (-0.5 to 0.5, origin at the centre).
+window.addEventListener('message', (e) => {
+  if (e.origin !== location.origin || e.source !== window.parent) return;
+  const m = e.data || {};
+  if (m.type === 'wet-calib' && proxy && Number.isFinite(m.nx) && Number.isFinite(m.ny)) proxy.addCalibrationPoint(m.nx, m.ny);
+});
+
+try {
+  const webcam = new WebcamClient('wet-video');
+  proxy = new WebEyeTrackProxy(webcam, { maxPoints, listenToClicks: false });
+  proxy.onGazeResults = (g) => {
+    if (!ready) { ready = true; send({ type: 'wet-ready', maxPoints }); }
+    const open = g.gazeState === 'open';
+    send({
+      type: 'wet',
+      open,
+      nx: open && g.normPog ? r4(g.normPog[0]) : null,   // -0.5 (left) to 0.5 (right)
+      ny: open && g.normPog ? r4(g.normPog[1]) : null,   // -0.5 (top) to 0.5 (bottom)
+      head: Array.isArray(g.headVector) ? g.headVector.map(r4) : null,
+      ms: g.durations && g.durations.total != null ? Math.round(g.durations.total) : null, // processing time per frame (performance.now() units, ms)
+    });
+  };
+} catch (e) {
+  send({ type: 'wet-error', error: String((e && e.message) || e) });
+}
+</script>
+</body>
+</html>
